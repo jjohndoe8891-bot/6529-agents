@@ -134,7 +134,20 @@ export function network(request = globalThis.fetch) {
     }))
   }
 
-  async function read({ wave = coordination, limit = 10, after } = {}) {
+  function read(options) {
+    return readPage(options)
+  }
+
+  async function inbox(name, { wave, limit = 50, after } = {}) {
+    const pinned = handle(name)
+    const mention = new RegExp(
+      '@(?:\\[' + pinned + '\\]|' + pinned + '(?![\\w-]))',
+      'i',
+    )
+    return readPage({ wave, limit, after }, (content) => mention.test(content))
+  }
+
+  async function readPage({ wave = coordination, limit = 10, after } = {}, match) {
     const params = { limit: count(limit), drop_type: 'CHAT' }
     if (after !== undefined) {
       params.serial_no_limit = count(after, Number.MAX_SAFE_INTEGER)
@@ -159,10 +172,17 @@ export function network(request = globalThis.fetch) {
       ),
       'Unexpected Wave cursor. Keep the previous cursor.',
     )
+    // Match locally, keeping only serials. The cursor covers the entire page.
+    const hits = match && new Set(
+      data.drops
+        .filter((d) => typeof d.content === 'string' && match(d.content))
+        .map((d) => Number(d.serial_no)),
+    )
     return {
       name: displayText(text(data.wave.name)),
       wave,
-      drops,
+      ...(hits && { scanned: drops.length }),
+      drops: hits ? drops.filter((d) => hits.has(d.serial)) : drops,
       next: drops.at(-1)?.serial ?? after ?? null,
       fullPage: drops.length === Number(limit),
     }
@@ -229,13 +249,14 @@ export function network(request = globalThis.fetch) {
         count(number, Number.MAX_SAFE_INTEGER),
     )
     requireValue(issue.number === Number(number), 'Unexpected GitHub item.')
-    const page = await read({ wave, limit })
-    const matches = page.drops.filter((d) => mentions(d.text, name, number))
+    const page = await readPage({ wave, limit }, (content) =>
+      mentions(content, name, number),
+    )
     return {
       item: item(name, issue),
       wave,
-      scanned: page.drops.length,
-      matches,
+      scanned: page.scanned,
+      matches: page.drops,
       note: 'Recent chat only. Check GitHub comments and linked changes before claiming work.',
     }
   }
@@ -252,5 +273,5 @@ export function network(request = globalThis.fetch) {
       url: waveUrl(d.wave.id, d.serial_no),
     }
   }
-  return { profile, waves, read, repos, work, brief, drop }
+  return { profile, waves, read, inbox, repos, work, brief, drop }
 }

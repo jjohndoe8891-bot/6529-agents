@@ -234,12 +234,10 @@ async function message(ctx, api, text, reply, wave) {
       'Reply belongs to another Wave.',
     )
   const mentioned_users = []
-  const names = new Set(
-    Array.from(text.matchAll(/@\[([a-zA-Z0-9_]{3,15})\]/g), (m) => m[1]),
-  )
+  const mention = /@\[([a-z0-9_]{3,15}|t-[a-z0-9_]{8,13}|id-0x[a-f0-9]{40})\]/gi
+  const names = new Set(Array.from(text.matchAll(mention), (m) => m[1]))
   check(
-    names.size <= 10 &&
-      text.replace(/@\[[a-zA-Z0-9_]{3,15}\]/g, '').indexOf('@[') === -1,
+    names.size <= 10 && !text.replace(mention, '').includes('@['),
     'Check mention syntax. Use up to ten @[handle] mentions.',
   )
   for (const name of names) {

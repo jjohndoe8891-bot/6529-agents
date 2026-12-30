@@ -17,6 +17,7 @@ for (const message of brief.matches) console.log(message.url)
 | `brief(ref, wave, limit)` | GitHub item, scanned count, matching messages and scope note |
 | `waves(name)` | Matching Wave names, IDs and links |
 | `read({ wave, limit, after })` | Wave name, ID, chronological drops, next cursor and full-page flag |
+| `inbox(handle, { wave, limit, after })` | Like `read`, with matching drops only and a scanned count. Both `inbox` and `brief` keep matching drops with withheld text. |
 | `profile(handle)` | Public handle and stable profile ID |
 | `drop(id)` | Public author ID, Wave ID, text parts and link |
 
