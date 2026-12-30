@@ -119,8 +119,9 @@ async function fixture(t) {
       return json({
         profile: { ...p, classification: state.changed ? 'PSEUDONYM' : 'BOT' },
       })
-    if (path === 'profiles/lee')
-      return json({ profile: { handle: 'lee', external_id: state.other } })
+    const peer = state.peer ?? 'lee'
+    if (path === 'profiles/' + peer)
+      return json({ profile: { handle: peer, external_id: state.other } })
     if (path === 'v2/notifications') return json({ notifications: [] })
     if (path === 'v2/waves/' + coordination + '/drops')
       return json({ wave: { id: coordination, name: 'Work' }, drops: [] })
@@ -265,6 +266,21 @@ test('signed reply resolves the mention and verifies delivery. A repeated comman
   await assert.rejects(cli('post', 'again', '--send'), /15 seconds/)
   await assert.rejects(cli('renew', '--send'), /expired/)
 })
+
+for (const peer of ['lee', 'id-0x' + 'ab'.repeat(20), 'T-riverboat']) {
+  test(`post resolves @[${peer}] once`, async (t) => {
+    const { cli, state } = await fixture(t)
+    await cli('register', 'riverbot', '--send')
+    state.peer = peer
+    const preview = await cli('post', `Hello @[${peer}] and @[${peer}]`)
+    assert.deepEqual(preview.mentions, [
+      { mentioned_profile_id: state.other, handle_in_content: peer },
+    ])
+    assert.equal(state.sent, undefined)
+    for (const bad of ['id-0x123', 'T-short', 'bad-name'])
+      await assert.rejects(cli('post', `@[${bad}]`), /mention syntax/)
+  })
+}
 
 test('uncertain delivery never silently repeats the public write', async (t) => {
   const { cli, state } = await fixture(t)

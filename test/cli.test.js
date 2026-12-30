@@ -111,6 +111,35 @@ test('matches exact mentions and advances over non-matching messages', async (t)
   await assert.rejects(cli('read', '--after', '124'), /cursor/)
 })
 
+for (const command of ['inbox', 'brief']) {
+  for (const suffix of ['', 'a'.repeat(64), '--send']) {
+    const kind = !suffix ? 'plain' : suffix === '--send' ? 'flag' : 'hash'
+    test(`${command} finds a ${kind} message without exposing withheld text`, async (t) => {
+      const { cli, fixtures } = await setup(t)
+      await cli('init', '--handle', 'river')
+      fixtures['/api/v2/waves/' + coordination + '/drops'] = page(
+        '[claim] demo#7 @[river] checking ' + suffix,
+        'demo#71 @riverx unrelated ' + suffix,
+      )
+      const result =
+        command === 'inbox' ? await cli('inbox') : await cli('brief', 'demo#7')
+      assert.equal(result.scanned, 2)
+      if (command === 'inbox') assert.equal(result.next, 124)
+      const rows = result.drops ?? result.matches
+      assert.deepEqual(rows.map((d) => d.serial), [123])
+      assert.equal(rows[0].id, msg)
+      assert.equal(rows[0].author, 'river')
+      if (suffix) {
+        assert.match(rows[0].text, /^\[withheld:/)
+        for (const json of [true, false]) {
+          const output = format({ data: result, json })
+          assert.doesNotMatch(output, /checking|unrelated|--send|a{64}/)
+        }
+      } else assert.match(rows[0].text, /checking/)
+    })
+  }
+}
+
 test('a short reference never claims a longer issue', async (t) => {
   const { cli } = await setup(t)
   const result = await cli('brief', 'demo#7')
