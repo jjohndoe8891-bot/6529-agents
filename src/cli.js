@@ -357,6 +357,8 @@ export async function run(
             !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(third),
           'Supply one plain line of up to 1500 characters.',
         )
+        const text = '[' + first + '] ' + second + ' ' + third.trim()
+        requireValue(text.length <= 1500, 'Use up to 1500 UTF-16 code units including the draft prefix.')
         checkOutgoing(third)
         const author = profile ? await checkProfile() : null
         const page = await api.read({ wave, limit: 1 })
@@ -371,7 +373,7 @@ export async function run(
           name: page.name,
           author,
           url: reply?.url ?? waveUrl(wave),
-          text: '[' + first + '] ' + second + ' ' + third.trim(),
+          text,
           replyTo: reply?.id ?? null,
         }
         await save(home, draft.draftId + '.json', draft)

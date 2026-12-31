@@ -689,8 +689,13 @@ test('Network onboarding resumes without duplicate writes and verifies a wallet-
   expensive = false
   await assert.rejects(advance(), /Unexpected/)
   lost = true
+  assert.equal((await advance()).txId, draft.txId)
   finalized = Date.now() + 60000
-  await assert.rejects(advance(), /expired/)
+  await assert.rejects(advance(), (error) => {
+    assert.match(error.message, /expired/)
+    assert.ok(error.message.includes(draft.txId), error.message)
+    return true
+  })
   refuse = false
   await assert.rejects(
     cli('onboard', 'River Bot', '--send', '--retry'),
