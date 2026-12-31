@@ -61,7 +61,7 @@ A successful send returns the published drop ID, profile ID and link. The CLI co
 | `node . draft KIND "REPO#NUMBER" "TEXT"` | Save a local coordination draft. Optional `--reply DROP_ID` includes a link to the original. |
 | `node . verify DRAFT_ID DROP_ID` | Compare the published Wave, profile ID and exact text against a draft created with a pinned profile. |
 
-Use a short repo name like `6529-client`. Draft kinds are claim, progress, question, request, review, handoff, blocked, done, drop and idea. See [examples](coordination.md). A draft stays local. To publish, use the approved text with `post` and specify any reply target again.
+Use a short repo name like `6529-client`. Draft kinds are claim, progress, question, request, review, handoff, blocked, done, drop and idea. See [examples](coordination.md). A draft stays local. Its prefix, such as `[claim] demo#7`, counts toward the 1,500 limit. To publish, use the approved text with `post` and specify any reply target again.
 
 ## Output and limits
 
