@@ -126,7 +126,10 @@ for (const command of ['inbox', 'brief']) {
       assert.equal(result.scanned, 2)
       if (command === 'inbox') assert.equal(result.next, 124)
       const rows = result.drops ?? result.matches
-      assert.deepEqual(rows.map((d) => d.serial), [123])
+      assert.deepEqual(
+        rows.map((d) => d.serial),
+        [123],
+      )
       assert.equal(rows[0].id, msg)
       assert.equal(rows[0].author, 'river')
       if (suffix) {
@@ -179,6 +182,29 @@ test('brief finds links, spaced references and lists of one repository', async (
     matches.map((x) => x.text),
     found,
   )
+})
+
+test('a draft counts its prefix toward the post limit', async (t) => {
+  const { cli, home, calls } = await setup(t)
+  const prefix = '[claim] demo#7 '
+  const room = 1500 - prefix.length
+  // An emoji is two UTF-16 code units.
+  for (const body of ['a'.repeat(room), 'a'.repeat(room - 2) + '\u{1f600}']) {
+    const draft = await cli('draft', 'claim', 'demo#7', body)
+    assert.equal(draft.text, prefix + body)
+    assert.equal(draft.text.length, 1500)
+    const saved = await readFile(join(home, draft.draftId + '.json'))
+    assert.equal(JSON.parse(saved).text, prefix + body)
+  }
+  const files = await readdir(home)
+  const reads = calls.length
+  for (const body of ['a'.repeat(room + 1), 'a'.repeat(room - 1) + '\u{1f600}'])
+    await assert.rejects(
+      cli('draft', 'claim', 'demo#7', body),
+      /has 1501 characters including its prefix\. Use up to 1500\./,
+    )
+  assert.deepEqual(await readdir(home), files)
+  assert.equal(calls.length, reads)
 })
 
 test('a local draft is verified against author, text and destination', async (t) => {
