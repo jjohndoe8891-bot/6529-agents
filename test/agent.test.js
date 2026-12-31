@@ -659,6 +659,26 @@ test('Network onboarding resumes without duplicate writes and verifies a wallet-
     return json({ data: { txId: draft.txId, accepted: true } })
   }
   const advance = () => cli('onboard', 'River Bot', '--send')
+  // A message that asks for a review names the saved ID as a lookup reference.
+  const asksForReview = (pattern, txId) => (error) => {
+    assert.match(error.message, pattern)
+    assert.ok(
+      error.message.endsWith(
+        ' Saved transaction ID, for lookup only, not a confirmation: ' + txId,
+      ),
+      error.message,
+    )
+    return true
+  }
+  const later = async (ms, action) => {
+    const now = Date.now
+    const clock = t.mock.method(Date, 'now', () => now() + ms)
+    try {
+      await action()
+    } finally {
+      clock.mock.restore()
+    }
+  }
   await assert.rejects(cli('onboard', 'River', '--send'), /display name/)
   await cli('onboard', 'River Bot')
   ruleVersion = 21
@@ -675,9 +695,13 @@ test('Network onboarding resumes without duplicate writes and verifies a wallet-
   await advance()
   assert.deepEqual(writes, ['drip', 'drip'])
   failed = true
-  await assert.rejects(advance(), /Fee credits unconfirmed/)
+  const unconfirmed = asksForReview(
+    /^Fee credits unconfirmed/,
+    '0x' + '11'.repeat(32),
+  )
+  await assert.rejects(advance(), unconfirmed)
   noBalance = false
-  await assert.rejects(advance(), /Fee credits unconfirmed/)
+  await assert.rejects(advance(), unconfirmed)
   failed = false
   pending = false
   draftRule = 20
@@ -689,8 +713,18 @@ test('Network onboarding resumes without duplicate writes and verifies a wallet-
   expensive = false
   await assert.rejects(advance(), /Unexpected/)
   lost = true
+  assert.equal((await advance()).txId, draft.txId)
+  await later(60000, () =>
+    assert.rejects(
+      advance(),
+      asksForReview(/^Submission expired\. Wait/, draft.txId),
+    ),
+  )
   finalized = Date.now() + 60000
-  await assert.rejects(advance(), /expired/)
+  await assert.rejects(
+    advance(),
+    asksForReview(/^Submission failed or expired/, draft.txId),
+  )
   refuse = false
   await assert.rejects(
     cli('onboard', 'River Bot', '--send', '--retry'),
@@ -707,6 +741,12 @@ test('Network onboarding resumes without duplicate writes and verifies a wallet-
   await advance()
   state.changed = true
   assert.match((await advance()).status, /Waiting/)
+  await later(2 * 3600000, () =>
+    assert.rejects(
+      advance(),
+      asksForReview(/^Onboarding has not synchronized/, draft.txId),
+    ),
+  )
   state.changed = false
   assert.deepEqual(writes, [
     'drip',

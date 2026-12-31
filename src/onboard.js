@@ -192,10 +192,20 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
     status,
     ...(prior?.txId ? { txId: prior.txId } : {}),
   })
+  // The saved ID helps to look the transaction up. It does not show that the
+  // Network accepted it.
+  const review = (message) =>
+    word.test(prior?.txId ?? '')
+      ? message +
+        ' Saved transaction ID, for lookup only, not a confirmation: ' +
+        prior.txId
+      : message
   const waiting = (status) => {
     check(
       !prior || Date.now() < prior.expiresAt + 3600000,
-      'Onboarding has not synchronized. Check the public wallet and transaction before continuing.',
+      review(
+        'Onboarding has not synchronized. Check the public wallet and transaction before continuing.',
+      ),
     )
     return step(status)
   }
@@ -253,14 +263,18 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
       if (BigInt(balance?.valueFields?.amount ?? 0) < 60000000000000000n) {
         check(
           retry && (expired || tx?.final === true),
-          'Fee credits unconfirmed. Check the balance. After an hour and finalization, review before using --retry with --send.',
+          review(
+            'Fee credits unconfirmed. Check the balance. After an hour and finalization, review before using --retry with --send.',
+          ),
         )
         prior = null
       }
     } else if (failed || (unknown && expired)) {
       check(
         retry && (tx?.final === true || (!tx && expired)),
-        'Submission failed or expired. Review the transaction before using --retry with --send after finalization.',
+        review(
+          'Submission failed or expired. Review the transaction before using --retry with --send after finalization.',
+        ),
       )
       check(
         prior.stage === 'identity' ? !identity : identity && !identity.profile,
@@ -270,7 +284,9 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
     } else if (unknown) {
       check(
         Date.now() <= prior.expiresAt,
-        'Submission expired. Wait for finalization and review before using --retry.',
+        review(
+          'Submission expired. Wait for finalization and review before using --retry.',
+        ),
       )
       return step('Waiting for ' + prior.stage + '. Check again later.')
     } else {
