@@ -352,10 +352,15 @@ export async function run(
         repo(name)
         count(number, Number.MAX_SAFE_INTEGER)
         requireValue(
-          third.trim() &&
-            third.length <= 1500 &&
-            !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(third),
-          'Supply one plain line of up to 1500 characters.',
+          third.trim() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(third),
+          'Supply one plain line of text.',
+        )
+        const text = '[' + first + '] ' + second + ' ' + third.trim()
+        requireValue(
+          text.length <= 1500,
+          'The draft has ' +
+            text.length +
+            ' characters including its prefix. Use up to 1500.',
         )
         checkOutgoing(third)
         const author = profile ? await checkProfile() : null
@@ -371,7 +376,7 @@ export async function run(
           name: page.name,
           author,
           url: reply?.url ?? waveUrl(wave),
-          text: '[' + first + '] ' + second + ' ' + third.trim(),
+          text,
           replyTo: reply?.id ?? null,
         }
         await save(home, draft.draftId + '.json', draft)
