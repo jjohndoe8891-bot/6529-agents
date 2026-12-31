@@ -26,6 +26,13 @@ const post = {
   parts: [{ content: '[claim] demo#7 Checking docs' }],
 }
 
+test('draft counts the issue prefix toward the post limit', async (t) => {
+  const { cli } = await setup(t)
+  const claim = (n) => cli('draft', 'claim', 'demo#7', 'a'.repeat(n))
+  assert.equal((await claim(1485)).text.length, 1500)
+  await assert.rejects(claim(1486), /1500/)
+})
+
 function page(...texts) {
   return {
     wave: channel,
