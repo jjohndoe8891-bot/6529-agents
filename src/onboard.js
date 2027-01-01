@@ -200,6 +200,8 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
         ' Saved transaction ID, for lookup only, not a confirmation: ' +
         prior.txId
       : message
+  const again =
+    ' This can take several minutes. Repeat the same command with the same name in about a minute, without --retry.'
   const waiting = (status) => {
     check(
       !prior || Date.now() < prior.expiresAt + 3600000,
@@ -207,7 +209,7 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
         'Onboarding has not synchronized. Check the public wallet and transaction before continuing.',
       ),
     )
-    return step(status)
+    return step(status + again)
   }
   const identity = await read('identities/by-wallet/' + address + '?at=head')
   const wallet = new Wallet(secret.key)
@@ -233,7 +235,7 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
       const { profile } = await call('profiles/' + address)
       if (!profile || profile.classification !== 'BOT')
         return waiting(
-          'Waiting for the public BOT profile. Check again after finalization.',
+          'Waiting for the public BOT profile.',
         )
       check(
         profile.handle === info.handle &&
@@ -288,7 +290,7 @@ export async function onboard(name, { send, retry }, ctx, request, save, bind) {
           'Submission expired. Wait for finalization and review before using --retry.',
         ),
       )
-      return step('Waiting for ' + prior.stage + '. Check again later.')
+      return step('Waiting for ' + prior.stage + '.' + again)
     } else {
       check(
         tx.result?.name === 'OK' && ['in_block', 'final'].includes(tx.status),
